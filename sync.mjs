@@ -7,7 +7,7 @@ const API = process.env.NOTION_API || 'https://api.notion.com';
 const TOOLS = '출산·육아 도구함', ITEMS = '모찌네 육아템';
 const ICONS = {
   '기능': 'i-tool', '계산기': 'i-calc', '달력': 'i-cal', '체크리스트': 'i-check',
-  '정보': 'i-doc', '지원금': 'i-won', '프롬프트': 'i-prompt',
+  '정보': 'i-doc', '지원금': 'i-won', '프롬프트': 'i-prompt', '쇼핑': 'i-bag',
 };
 
 async function fromNotion(token) {
