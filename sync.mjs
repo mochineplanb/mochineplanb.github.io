@@ -10,26 +10,22 @@ const ICONS = {
   '정보': 'i-doc', '지원금': 'i-won', '프롬프트': 'i-prompt', '쇼핑': 'i-bag',
 };
 
-// 쿠팡파트너스 HTML 코드(또는 coupa.ng 주소)에서 제품 사진과 수수료 링크를 꺼내요. 한 번 꺼낸 건 links.json 에 저장해 두고 다시 묻지 않아요.
-const WIDGET = /https:\/\/coupa\.ng\/\w+/;
+// 쿠팡은 GitHub 서버의 접속을 막아서(403) 짧은 coupa.ng 주소만으로는 사진을 알 수 없어요.
+// 대신 coupa.ng 주소를 브라우저로 열었을 때 주소창에 나오는 긴 주소를 링크 칸에 적으면, 그 안에서 제품 사진과 수수료 링크를 꺼내요.
 const host = (u, re) => { try { const x = new URL(u); return x.protocol === 'https:' && re.test(x.hostname) ? x.href : null; } catch { return null; } };
-async function widget(code, title, saved) {
-  if (saved?.image) return { url: saved.url, image: saved.image };
-  try {
-    const res = await fetch((process.env.WIDGET_API || 'https://coupa.ng') + new URL(code).pathname, { redirect: 'manual', signal: AbortSignal.timeout(10000) });
-    const to = res.headers.get('location');
-    if (!to) throw new Error(`응답 ${res.status}`);
-    const q = new URL(to, code).searchParams;
-    const url = host(q.get('linkUrl'), /^link\.coupang\.com$/), image = host(q.get('productImage'), /\.coupangcdn\.com$/);
-    if (!url || !image) throw new Error('사진이나 링크가 없음');
-    return { url, image };
-  } catch (e) {
-    console.log(`::warning::"${title}" 의 쿠팡 사진을 읽지 못해서 이름만 보여줘요. (${e.message})`);
-    return { url: code, image: null };
+function coupang(raw, title) {
+  const long = host(raw, /^partners\.coupangcdn\.com$/);
+  if (long) {
+    const q = new URL(long).searchParams;
+    return { url: host(q.get('linkUrl'), /^link\.coupang\.com$/), image: host(q.get('productImage'), /\.coupangcdn\.com$/) };
   }
+  const short = raw.match(/https:\/\/coupa\.ng\/\w+/)?.[0];
+  if (!short) return { url: raw };
+  console.log(`::warning::"${title}" 은 아직 쿠팡 사진이 연결되지 않아서 이름만 보여줘요.`);
+  return { url: short };
 }
 
-async function fromNotion(token, saved) {
+async function fromNotion(token) {
   const rows = [];
   let cursor;
   do {
@@ -55,18 +51,15 @@ async function fromNotion(token, saved) {
   const name = r => r.properties['제목'].title.map(t => t.plain_text).join('').trim();
 
   const links = [];
-  async function add(row, place, group) {
+  function add(row, place, group) {
     const p = row.properties, title = name(row);
-    let url = (p['링크'].url || '').trim(), image = null;
-    const code = url.match(WIDGET)?.[0] ?? null;
-    if (code) url = code;
-    const ok = /^https?:\/\//i.test(url) && URL.canParse(url);
-    if (!title || !ok || ![TOOLS, ITEMS].includes(place)) {
+    const { url, image } = coupang((p['링크'].url || '').trim(), title);
+    const ok = /^https?:\/\//i.test(url ?? '') && URL.canParse(url);
+    if (!title || !url || !ok || ![TOOLS, ITEMS].includes(place)) {
       console.log(`::warning::건너뛴 줄: "${title || '제목 없음'}" (제목, https 로 시작하는 링크, 위치를 확인해 주세요)`);
       return;
     }
-    if (code) ({ url, image } = await widget(code, title, saved.find(l => l.code === code)));
-    links.push({ title, url, place, ...(code && { code, image }), icon: p['아이콘'].select?.name ?? null, order: p['순서'].number, group });
+    links.push({ title, url, place, ...(image && { image }), icon: p['아이콘'].select?.name ?? null, order: p['순서'].number, group });
   }
 
   // 위치와 노출은 맨 위 줄에서만 봐요. 하위 항목이 있으면 그 제목 아래 제품들로 묶고, 없으면 버튼 하나로 보여줘요
@@ -74,8 +67,8 @@ async function fromNotion(token, saved) {
     if (!row.properties['노출'].checkbox) continue;
     const place = row.properties['위치'].select?.name;
     const kids = byOrder(rows.filter(r => up(r) === row.id).reverse()); // 카드는 적은 순서대로
-    if (!kids.length) await add(row, place, null);
-    else for (const kid of kids) await add(kid, place, place === ITEMS ? name(row) || null : null);
+    if (!kids.length) add(row, place, null);
+    else for (const kid of kids) add(kid, place, place === ITEMS ? name(row) || null : null);
   }
   return links;
 }
@@ -106,7 +99,7 @@ const section = list => {
 
 const old = JSON.parse(await readFile('links.json', 'utf8'));
 const token = process.env.NOTION_TOKEN;
-const links = token ? await fromNotion(token, old.links) : old.links;
+const links = token ? await fromNotion(token) : old.links;
 if (!token) console.log('::warning::NOTION_TOKEN 이 없어서 저장된 링크를 그대로 써요.');
 
 let html = await readFile('index.html', 'utf8');
