@@ -54,15 +54,18 @@ async function fromNotion(token, saved) {
     let url = (p['링크'].url || '').trim(), image = null;
     const code = url.match(WIDGET)?.[0] ?? null;
     if (code) url = code;
-    const place = p['위치'].select?.name;
+    // 위치가 도구함·육아템이 아니면 게시물 제목이에요. 육아템 아래에 그 제목으로 넘기는 카드를 만들어요
+    const where = p['위치'].select?.name;
+    const group = where && ![TOOLS, ITEMS].includes(where) ? where : null;
+    const place = group ? ITEMS : where;
     const ok = /^https?:\/\//i.test(url) && URL.canParse(url);
-    if (!title || !ok || ![TOOLS, ITEMS].includes(place)) {
+    if (!title || !ok || !place) {
       console.log(`::warning::건너뛴 줄: "${title || '제목 없음'}" (제목, https 로 시작하는 링크, 위치를 확인해 주세요)`);
       continue;
     }
     if (code) ({ url, image } = await widget(code, title, saved.find(l => l.code === code)));
     links.push({ title, url, place, ...(code && { code, image }), icon: p['아이콘'].select?.name ?? null, order: p['순서'].number,
-      group: place === ITEMS ? p['묶음']?.select?.name ?? null : null,
+      group,
       name: p['제품명']?.rich_text.map(t => t.plain_text).join('').trim() || null });
   }
   // 순서 숫자가 있는 것 먼저(작은 수부터), 나머지는 최신순
@@ -76,7 +79,7 @@ ${image ? `<img src="${esc(image)}" alt="" onerror="this.remove()">` : `<span cl
 <span class="go"><svg aria-hidden="true"><use href="#i-go"/></svg></span>
 </a>`;
 
-// 묶음이 같은 제품은 옆으로 넘기는 카드 한 줄로 만들어요. 줄은 최신 묶음이 위, 줄 안은 노션에 적은 순서(순서 숫자가 있으면 먼저)
+// 위치에 같은 게시물 제목을 적은 제품은 옆으로 넘기는 카드 한 줄로 만들어요. 줄은 최신 묶음이 위, 줄 안은 노션에 적은 순서(순서 숫자가 있으면 먼저)
 // 카드 위쪽: 쿠팡은 제품 사진, 사진이 없는 네이버는 노션의 제품명. 아래쪽 띠: 노션의 제목
 const top = l => l.image ? `<img src="${esc(l.image)}" alt="" loading="lazy" onerror="this.remove()">`
   : l.name ? `<span class="name"><span>${esc(l.name)}</span></span>` : '';
