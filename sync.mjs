@@ -10,7 +10,26 @@ const ICONS = {
   '정보': 'i-doc', '지원금': 'i-won', '프롬프트': 'i-prompt', '쇼핑': 'i-bag',
 };
 
-async function fromNotion(token) {
+// 쿠팡파트너스 HTML 코드(또는 coupa.ng 주소)에서 제품 사진과 수수료 링크를 꺼내요. 한 번 꺼낸 건 links.json 에 저장해 두고 다시 묻지 않아요.
+const WIDGET = /https:\/\/coupa\.ng\/\w+/;
+const host = (u, re) => { try { const x = new URL(u); return x.protocol === 'https:' && re.test(x.hostname) ? x.href : null; } catch { return null; } };
+async function widget(code, title, saved) {
+  if (saved?.image) return { url: saved.url, image: saved.image };
+  try {
+    const res = await fetch((process.env.WIDGET_API || 'https://coupa.ng') + new URL(code).pathname, { redirect: 'manual', signal: AbortSignal.timeout(10000) });
+    const to = res.headers.get('location');
+    if (!to) throw new Error(`응답 ${res.status}`);
+    const q = new URL(to, code).searchParams;
+    const url = host(q.get('linkUrl'), /^link\.coupang\.com$/), image = host(q.get('productImage'), /\.coupangcdn\.com$/);
+    if (!url || !image) throw new Error('사진이나 링크가 없음');
+    return { url, image };
+  } catch (e) {
+    console.log(`::warning::"${title}" 의 쿠팡 사진을 읽지 못해서 이름만 보여줘요. (${e.message})`);
+    return { url: code, image: null };
+  }
+}
+
+async function fromNotion(token, saved) {
   const rows = [];
   let cursor;
   do {
@@ -32,36 +51,58 @@ async function fromNotion(token) {
   const links = [];
   for (const { properties: p } of rows) {
     const title = p['제목'].title.map(t => t.plain_text).join('').trim();
-    const url = (p['링크'].url || '').trim();
+    let url = (p['링크'].url || '').trim(), image = null;
+    const code = url.match(WIDGET)?.[0] ?? null;
+    if (code) url = code;
     const place = p['위치'].select?.name;
     const ok = /^https?:\/\//i.test(url) && URL.canParse(url);
     if (!title || !ok || ![TOOLS, ITEMS].includes(place)) {
       console.log(`::warning::건너뛴 줄: "${title || '제목 없음'}" (제목, https 로 시작하는 링크, 위치를 확인해 주세요)`);
       continue;
     }
-    links.push({ title, url, place, icon: p['아이콘'].select?.name ?? null, order: p['순서'].number });
+    if (code) ({ url, image } = await widget(code, title, saved.find(l => l.code === code)));
+    links.push({ title, url, place, ...(code && { code, image }), icon: p['아이콘'].select?.name ?? null, order: p['순서'].number,
+      group: place === ITEMS ? p['묶음']?.select?.name ?? null : null });
   }
   // 순서 숫자가 있는 것 먼저(작은 수부터), 나머지는 최신순
   return links.sort((a, b) => (a.order ?? Infinity) === (b.order ?? Infinity) ? 0 : (a.order ?? Infinity) - (b.order ?? Infinity));
 }
 
 const esc = s => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const card = ({ title, url, place, icon }) => `<a class="link" href="${esc(url)}"${place === ITEMS ? ' target="_blank" rel="noopener sponsored"' : ''}>
-<span class="ico"><svg aria-hidden="true"><use href="#${ICONS[icon] ?? (place === ITEMS ? 'i-bag' : 'i-doc')}"/></svg></span>
+const card = ({ title, url, place, icon, image }) => `<a class="link" href="${esc(url)}"${place === ITEMS ? ' target="_blank" rel="noopener sponsored"' : ''}>
+${image ? `<img src="${esc(image)}" alt="" onerror="this.remove()">` : `<span class="ico"><svg aria-hidden="true"><use href="#${ICONS[icon] ?? (place === ITEMS ? 'i-bag' : 'i-doc')}"/></svg></span>`}
 <b>${esc(title)}</b>
 <span class="go"><svg aria-hidden="true"><use href="#i-go"/></svg></span>
 </a>`;
 
+// 묶음이 같은 제품은 옆으로 넘기는 카드 한 줄로 만들어요. 줄은 최신 묶음이 위, 줄 안은 노션에 적은 순서(순서 숫자가 있으면 먼저)
+const go = '<svg viewBox="0 0 18 18" aria-hidden="true"><use href="#i-go"/></svg>';
+const shelf = (group, items) => {
+  const fixed = items.filter(l => l.order != null), rest = items.filter(l => l.order == null).reverse();
+  return `<div class="shelf">
+<div class="top"><h3>${esc(group)}</h3>
+<div class="arrows"><button type="button" aria-label="이전 제품">${go}</button><button type="button" aria-label="다음 제품">${go}</button></div></div>
+<div class="row">
+${[...fixed, ...rest].map(l => `<a class="item" href="${esc(l.url)}" target="_blank" rel="noopener sponsored">${l.image ? `<img src="${esc(l.image)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<b>${esc(l.title)}</b></a>`).join('\n')}
+</div>
+</div>`;
+};
+const section = list => {
+  const groups = new Map();
+  for (const l of list) if (l.group) groups.set(l.group, [...(groups.get(l.group) ?? []), l]);
+  return [...[...groups].map(([g, items]) => shelf(g, items)), ...list.filter(l => !l.group).map(card)];
+};
+
 const old = JSON.parse(await readFile('links.json', 'utf8'));
 const token = process.env.NOTION_TOKEN;
-const links = token ? await fromNotion(token) : old.links;
+const links = token ? await fromNotion(token, old.links) : old.links;
 if (!token) console.log('::warning::NOTION_TOKEN 이 없어서 저장된 링크를 그대로 써요.');
 
 let html = await readFile('index.html', 'utf8');
 for (const [mark, place] of [['도구함', TOOLS], ['제품 링크', ITEMS]]) {
   const re = new RegExp(`<!-- ▼ ${mark}:.*?▼ -->`);
   if (!re.test(html)) throw new Error(`index.html 에서 "▼ ${mark}" 표시를 찾지 못했어요.`);
-  html = html.replace(re, m => [m, ...links.filter(l => l.place === place).map(card)].join('\n'));
+  html = html.replace(re, m => [m, ...section(links.filter(l => l.place === place))].join('\n'));
 }
 await mkdir('_site', { recursive: true });
 await writeFile('_site/index.html', html);
