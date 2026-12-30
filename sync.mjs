@@ -54,12 +54,12 @@ async function fromNotion(token, saved) {
     let url = (p['링크'].url || '').trim(), image = null;
     const code = url.match(WIDGET)?.[0] ?? null;
     if (code) url = code;
-    // 위치가 도구함·육아템이 아니면 게시물 제목이에요. 육아템 아래에 그 제목으로 넘기는 카드를 만들어요
-    const where = p['위치'].select?.name;
-    const group = where && ![TOOLS, ITEMS].includes(where) ? where : null;
-    const place = group ? ITEMS : where;
+    // 위치 > 게시물 > 제목. 육아템에 게시물이 적혀 있으면 그 게시물 제목 아래 넘기는 카드로 묶어요
+    const post = p['게시물']?.select?.name ?? null;
+    const place = p['위치'].select?.name ?? (post ? ITEMS : undefined);
+    const group = place === ITEMS ? post : null;
     const ok = /^https?:\/\//i.test(url) && URL.canParse(url);
-    if (!title || !ok || !place) {
+    if (!title || !ok || ![TOOLS, ITEMS].includes(place)) {
       console.log(`::warning::건너뛴 줄: "${title || '제목 없음'}" (제목, https 로 시작하는 링크, 위치를 확인해 주세요)`);
       continue;
     }
@@ -78,7 +78,7 @@ ${image ? `<img src="${esc(image)}" alt="" onerror="this.remove()">` : `<span cl
 <span class="go"><svg aria-hidden="true"><use href="#i-go"/></svg></span>
 </a>`;
 
-// 위치에 같은 게시물 제목을 적은 제품은 옆으로 넘기는 카드 한 줄로 만들어요. 줄은 최신 묶음이 위, 줄 안은 노션에 적은 순서(순서 숫자가 있으면 먼저)
+// 게시물이 같은 제품은 옆으로 넘기는 카드 한 줄로 만들어요. 줄은 최신 묶음이 위, 줄 안은 노션에 적은 순서(순서 숫자가 있으면 먼저)
 // 쿠팡은 위에 제품 사진, 아래에 노션 제목. 사진이 없는 네이버는 노션 제목만 크게 보여요
 const top = l => l.image ? `<img src="${esc(l.image)}" alt="" loading="lazy" onerror="this.remove()">` : '';
 const go = '<svg viewBox="0 0 18 18" aria-hidden="true"><use href="#i-go"/></svg>';
