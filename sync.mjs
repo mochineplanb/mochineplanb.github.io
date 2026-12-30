@@ -104,13 +104,13 @@ for (const [mark, place] of [['도구함', TOOLS], ['제품 링크', ITEMS]]) {
   if (!re.test(html)) throw new Error(`index.html 에서 "▼ ${mark}" 표시를 찾지 못했어요.`);
   html = html.replace(re, m => [m, ...section(links.filter(l => l.place === place))].join('\n'));
 }
-// 고지 문구: 네이버 쇼핑 커넥트 링크가 있으면 이름을 함께 적어요
+// 고지 문구: 네이버 쇼핑 커넥트 링크가 있으면 네이버 고지를 따로 한 문장 더 적어요 (네이버만 있으면 네이버 것만)
 const naver = l => /(^|\.)naver\.(me|com)$/.test(new URL(l.url).hostname);
 const items = links.filter(l => l.place === ITEMS);
 if (items.some(naver)) {
-  const before = '이 페이지의 제품 링크는 쿠팡파트너스 활동의';
-  if (!html.includes(before)) throw new Error('index.html 에서 쿠팡파트너스 고지 문구를 찾지 못했어요.');
-  html = html.replace(before, `이 페이지의 제품 링크는 ${items.every(naver) ? '' : '쿠팡파트너스와 '}네이버 쇼핑 커넥트 활동의`);
+  const coupang = '<p class="notice">이 페이지의 제품 링크는 쿠팡파트너스 활동의 일환으로, 구매 시 일정액의 수수료를 제공받습니다.</p>';
+  if (!html.includes(coupang)) throw new Error('index.html 에서 쿠팡파트너스 고지 문구를 찾지 못했어요.');
+  html = html.replace(coupang, (items.every(naver) ? '' : coupang.replace('제품 링크는', '쿠팡 링크는') + '\n') + '<p class="notice">이 페이지의 네이버 링크는 네이버 쇼핑 커넥트 활동의 일환으로, 구매 시 일정액의 수수료를 제공받습니다.</p>');
 }
 await mkdir('_site', { recursive: true });
 await writeFile('_site/index.html', html);
