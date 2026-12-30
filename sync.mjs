@@ -108,9 +108,9 @@ for (const [mark, place] of [['도구함', TOOLS], ['제품 링크', ITEMS]]) {
 const naver = l => /(^|\.)naver\.(me|com)$/.test(new URL(l.url).hostname);
 const items = links.filter(l => l.place === ITEMS);
 if (items.some(naver)) {
-  const coupang = '<p class="notice">이 페이지의 제품 링크는 쿠팡파트너스 활동의 일환으로, 구매 시 일정액의 수수료를 제공받습니다.</p>';
+  const coupang = '<span class="say">이 페이지의 제품 링크는 쿠팡파트너스 활동의 일환으로, 구매 시 일정액의 수수료를 제공받습니다.</span>';
   if (!html.includes(coupang)) throw new Error('index.html 에서 쿠팡파트너스 고지 문구를 찾지 못했어요.');
-  html = html.replace(coupang, (items.every(naver) ? '' : coupang.replace('제품 링크는', '쿠팡 링크는') + '\n') + '<p class="notice">이 페이지의 네이버 링크는 네이버 쇼핑 커넥트 활동의 일환으로, 구매 시 일정액의 수수료를 제공받습니다.</p>');
+  html = html.replace(coupang, (items.every(naver) ? '' : coupang.replace('제품 링크는', '쿠팡 링크는') + '\n') + '<span class="say">이 페이지의 네이버 링크는 네이버 쇼핑 커넥트 활동의 일환으로, 구매 시 일정액의 수수료를 제공받습니다.</span>');
 }
 await mkdir('_site', { recursive: true });
 await writeFile('_site/index.html', html);
