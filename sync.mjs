@@ -37,7 +37,6 @@ async function fromNotion(token, saved) {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Notion-Version': '2025-09-03', 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        filter: { property: '노출', checkbox: { equals: true } },
         sorts: [{ timestamp: 'created_time', direction: 'descending' }],
         page_size: 100, start_cursor: cursor,
       }),
@@ -48,27 +47,37 @@ async function fromNotion(token, saved) {
     cursor = data.has_more ? data.next_cursor : undefined;
   } while (cursor);
 
+  // 순서 숫자가 있는 것 먼저(작은 수부터), 나머지는 노션이 준 최신순 그대로
+  const num = r => r.properties['순서'].number ?? Infinity;
+  const byOrder = list => [...list].sort((a, b) => num(a) === num(b) ? 0 : num(a) - num(b));
+  const up = r => r.properties['상위 항목']?.relation?.[0]?.id;
+  const ids = new Set(rows.map(r => r.id));
+  const name = r => r.properties['제목'].title.map(t => t.plain_text).join('').trim();
+
   const links = [];
-  for (const { properties: p } of rows) {
-    const title = p['제목'].title.map(t => t.plain_text).join('').trim();
+  async function add(row, place, group) {
+    const p = row.properties, title = name(row);
     let url = (p['링크'].url || '').trim(), image = null;
     const code = url.match(WIDGET)?.[0] ?? null;
     if (code) url = code;
-    // 위치 > 게시물 > 제목. 육아템에 게시물이 적혀 있으면 그 게시물 제목 아래 넘기는 카드로 묶어요
-    const post = p['게시물']?.select?.name ?? null;
-    const place = p['위치'].select?.name ?? (post ? ITEMS : undefined);
-    const group = place === ITEMS ? post : null;
     const ok = /^https?:\/\//i.test(url) && URL.canParse(url);
     if (!title || !ok || ![TOOLS, ITEMS].includes(place)) {
       console.log(`::warning::건너뛴 줄: "${title || '제목 없음'}" (제목, https 로 시작하는 링크, 위치를 확인해 주세요)`);
-      continue;
+      return;
     }
     if (code) ({ url, image } = await widget(code, title, saved.find(l => l.code === code)));
-    links.push({ title, url, place, ...(code && { code, image }), icon: p['아이콘'].select?.name ?? null, order: p['순서'].number,
-      group });
+    links.push({ title, url, place, ...(code && { code, image }), icon: p['아이콘'].select?.name ?? null, order: p['순서'].number, group });
   }
-  // 순서 숫자가 있는 것 먼저(작은 수부터), 나머지는 최신순
-  return links.sort((a, b) => (a.order ?? Infinity) === (b.order ?? Infinity) ? 0 : (a.order ?? Infinity) - (b.order ?? Infinity));
+
+  // 위치와 노출은 맨 위 줄에서만 봐요. 하위 항목이 있으면 그 제목 아래 제품들로 묶고, 없으면 버튼 하나로 보여줘요
+  for (const row of byOrder(rows.filter(r => !ids.has(up(r))))) {
+    if (!row.properties['노출'].checkbox) continue;
+    const place = row.properties['위치'].select?.name;
+    const kids = byOrder(rows.filter(r => up(r) === row.id).reverse()); // 카드는 적은 순서대로
+    if (!kids.length) await add(row, place, null);
+    else for (const kid of kids) await add(kid, place, place === ITEMS ? name(row) || null : null);
+  }
+  return links;
 }
 
 const esc = s => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -78,20 +87,17 @@ ${image ? `<img src="${esc(image)}" alt="" onerror="this.remove()">` : `<span cl
 <span class="go"><svg aria-hidden="true"><use href="#i-go"/></svg></span>
 </a>`;
 
-// 게시물이 같은 제품은 옆으로 넘기는 카드 한 줄로 만들어요. 줄은 최신 묶음이 위, 줄 안은 노션에 적은 순서(순서 숫자가 있으면 먼저)
+// 같은 제목 아래에 적은 제품(하위 항목)은 옆으로 넘기는 카드 한 줄로 만들어요
 // 쿠팡은 위에 제품 사진, 아래에 노션 제목. 사진이 없는 네이버는 노션 제목만 크게 보여요
 const top = l => l.image ? `<img src="${esc(l.image)}" alt="" loading="lazy" onerror="this.remove()">` : '';
 const go = '<svg viewBox="0 0 18 18" aria-hidden="true"><use href="#i-go"/></svg>';
-const shelf = (group, items) => {
-  const fixed = items.filter(l => l.order != null), rest = items.filter(l => l.order == null).reverse();
-  return `<div class="shelf">
+const shelf = (group, items) => `<div class="shelf">
 <div class="top"><h3>${esc(group)}</h3>
 <div class="arrows"><button type="button" aria-label="이전 제품">${go}</button><button type="button" aria-label="다음 제품">${go}</button></div></div>
 <div class="row">
-${[...fixed, ...rest].map(l => `<a class="item" href="${esc(l.url)}" target="_blank" rel="noopener sponsored">${top(l)}<b>${esc(l.title)}</b></a>`).join('\n')}
+${items.map(l => `<a class="item" href="${esc(l.url)}" target="_blank" rel="noopener sponsored">${top(l)}<b>${esc(l.title)}</b></a>`).join('\n')}
 </div>
 </div>`;
-};
 const section = list => {
   const groups = new Map();
   for (const l of list) if (l.group) groups.set(l.group, [...(groups.get(l.group) ?? []), l]);
