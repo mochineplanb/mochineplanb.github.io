@@ -62,7 +62,8 @@ async function fromNotion(token, saved) {
     }
     if (code) ({ url, image } = await widget(code, title, saved.find(l => l.code === code)));
     links.push({ title, url, place, ...(code && { code, image }), icon: p['아이콘'].select?.name ?? null, order: p['순서'].number,
-      group: place === ITEMS ? p['묶음']?.select?.name ?? null : null });
+      group: place === ITEMS ? p['묶음']?.select?.name ?? null : null,
+      name: p['제품명']?.rich_text.map(t => t.plain_text).join('').trim() || null });
   }
   // 순서 숫자가 있는 것 먼저(작은 수부터), 나머지는 최신순
   return links.sort((a, b) => (a.order ?? Infinity) === (b.order ?? Infinity) ? 0 : (a.order ?? Infinity) - (b.order ?? Infinity));
@@ -76,6 +77,9 @@ ${image ? `<img src="${esc(image)}" alt="" onerror="this.remove()">` : `<span cl
 </a>`;
 
 // 묶음이 같은 제품은 옆으로 넘기는 카드 한 줄로 만들어요. 줄은 최신 묶음이 위, 줄 안은 노션에 적은 순서(순서 숫자가 있으면 먼저)
+// 카드 위쪽: 쿠팡은 제품 사진, 사진이 없는 네이버는 노션의 제품명. 아래쪽 띠: 노션의 제목
+const top = l => l.image ? `<img src="${esc(l.image)}" alt="" loading="lazy" onerror="this.remove()">`
+  : l.name ? `<span class="name"><span>${esc(l.name)}</span></span>` : '';
 const go = '<svg viewBox="0 0 18 18" aria-hidden="true"><use href="#i-go"/></svg>';
 const shelf = (group, items) => {
   const fixed = items.filter(l => l.order != null), rest = items.filter(l => l.order == null).reverse();
@@ -83,7 +87,7 @@ const shelf = (group, items) => {
 <div class="top"><h3>${esc(group)}</h3>
 <div class="arrows"><button type="button" aria-label="이전 제품">${go}</button><button type="button" aria-label="다음 제품">${go}</button></div></div>
 <div class="row">
-${[...fixed, ...rest].map(l => `<a class="item" href="${esc(l.url)}" target="_blank" rel="noopener sponsored">${l.image ? `<img src="${esc(l.image)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<b>${esc(l.title)}</b></a>`).join('\n')}
+${[...fixed, ...rest].map(l => `<a class="item" href="${esc(l.url)}" target="_blank" rel="noopener sponsored">${top(l)}<b>${esc(l.title)}</b></a>`).join('\n')}
 </div>
 </div>`;
 };
@@ -104,13 +108,14 @@ for (const [mark, place] of [['도구함', TOOLS], ['제품 링크', ITEMS]]) {
   if (!re.test(html)) throw new Error(`index.html 에서 "▼ ${mark}" 표시를 찾지 못했어요.`);
   html = html.replace(re, m => [m, ...section(links.filter(l => l.place === place))].join('\n'));
 }
-// 고지 문구: 네이버 쇼핑 커넥트 링크가 있으면 네이버 고지를 따로 한 문장 더 적어요 (네이버만 있으면 네이버 것만)
+// 고지 문구: 네이버 쇼핑 커넥트 링크가 있으면 네이버 고지를 앞에 따로 적어요 (네이버만 있으면 네이버 것만)
 const naver = l => /(^|\.)naver\.(me|com)$/.test(new URL(l.url).hostname);
 const items = links.filter(l => l.place === ITEMS);
 if (items.some(naver)) {
   const coupang = '<span class="say">이 페이지의 제품 링크는 쿠팡파트너스 활동의 일환으로, 구매 시 일정액의 수수료를 제공받습니다.</span>';
   if (!html.includes(coupang)) throw new Error('index.html 에서 쿠팡파트너스 고지 문구를 찾지 못했어요.');
-  html = html.replace(coupang, (items.every(naver) ? '' : coupang.replace('제품 링크는', '쿠팡 링크는') + '\n') + '<span class="say">이 페이지의 네이버 링크는 네이버 쇼핑 커넥트 활동의 일환으로, 구매 시 일정액의 수수료를 제공받습니다.</span>');
+  const own = '<span class="say">이 페이지의 네이버 링크는 네이버 쇼핑 커넥트 활동의 일환으로, 구매 시 일정액의 수수료를 제공받습니다.</span>';
+  html = html.replace(coupang, own + (items.every(naver) ? '' : '\n' + coupang.replace('제품 링크는', '쿠팡 링크는')));
 }
 await mkdir('_site', { recursive: true });
 await writeFile('_site/index.html', html);
