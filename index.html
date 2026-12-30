@@ -90,9 +90,7 @@ background:var(--rice);border:2px solid var(--line);border-radius:15px;box-shado
 .item b{font:400 16px/1.25 Jua,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
 .item:has(img){background:#fff}
 .item img{position:absolute;inset:0;width:100%;object-fit:contain}
-.item .name{position:absolute;inset:0 0 24px;display:grid;place-items:center;padding:4px 6px;overflow:hidden}
-.item .name span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;font-size:13px;font-weight:700;line-height:1.35}
-.item :is(img,.name)+b{position:absolute;inset:auto 0 0;padding:3px 4px;background:var(--paper);border-top:2px solid var(--line);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item img+b{position:absolute;inset:auto 0 0;padding:3px 4px;background:var(--paper);border-top:2px solid var(--line);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .item:has(img) img{height:calc(100% - 24px)}
 .item:active{transform:translateY(3px);box-shadow:0 0 0 var(--line)}
 .item:focus-visible,.arrows button:focus-visible{outline:3px solid #b4472f;outline-offset:2px}

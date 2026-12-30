@@ -65,8 +65,7 @@ async function fromNotion(token, saved) {
     }
     if (code) ({ url, image } = await widget(code, title, saved.find(l => l.code === code)));
     links.push({ title, url, place, ...(code && { code, image }), icon: p['아이콘'].select?.name ?? null, order: p['순서'].number,
-      group,
-      name: p['제품명']?.rich_text.map(t => t.plain_text).join('').trim() || null });
+      group });
   }
   // 순서 숫자가 있는 것 먼저(작은 수부터), 나머지는 최신순
   return links.sort((a, b) => (a.order ?? Infinity) === (b.order ?? Infinity) ? 0 : (a.order ?? Infinity) - (b.order ?? Infinity));
@@ -80,9 +79,8 @@ ${image ? `<img src="${esc(image)}" alt="" onerror="this.remove()">` : `<span cl
 </a>`;
 
 // 위치에 같은 게시물 제목을 적은 제품은 옆으로 넘기는 카드 한 줄로 만들어요. 줄은 최신 묶음이 위, 줄 안은 노션에 적은 순서(순서 숫자가 있으면 먼저)
-// 카드 위쪽: 쿠팡은 제품 사진, 사진이 없는 네이버는 노션의 제품명. 아래쪽 띠: 노션의 제목
-const top = l => l.image ? `<img src="${esc(l.image)}" alt="" loading="lazy" onerror="this.remove()">`
-  : l.name ? `<span class="name"><span>${esc(l.name)}</span></span>` : '';
+// 쿠팡은 위에 제품 사진, 아래에 노션 제목. 사진이 없는 네이버는 노션 제목만 크게 보여요
+const top = l => l.image ? `<img src="${esc(l.image)}" alt="" loading="lazy" onerror="this.remove()">` : '';
 const go = '<svg viewBox="0 0 18 18" aria-hidden="true"><use href="#i-go"/></svg>';
 const shelf = (group, items) => {
   const fixed = items.filter(l => l.order != null), rest = items.filter(l => l.order == null).reverse();
