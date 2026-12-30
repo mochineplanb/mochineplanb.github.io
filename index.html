@@ -43,13 +43,12 @@ h1{font-size:clamp(34px,10vw,46px);line-height:1.05}
 section{padding:16px 0 14px}
 .tools{background:var(--meadow);margin-top:-13px;padding-top:28px;border-radius:50%/24px;border-bottom-left-radius:0;border-bottom-right-radius:0}
 h2{font-size:21px;margin-bottom:8px}
-/* 고지: 왼쪽 표시는 늘 보이고, 자세한 문장은 한 줄로 흘러요. 누르면 전부 펼쳐져요 */
+/* 고지: 처음 2초는 멈춰 있다가 한 줄로 흘러요. 누르면 전부 펼쳐져요 */
 .notice{display:block;width:100%;margin:-2px 0 10px;padding:0;border:0;background:none;color:inherit;font-family:inherit;font-size:13px;line-height:1.5;text-align:left}
-.notice b{flex:none;padding:1px 8px;border-radius:8px;background:var(--line);color:#fff;font-weight:700}
 .notice .say{display:block}
 .notice.run{display:flex;align-items:center;gap:8px;min-height:28px;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .notice.run .flow{flex:1;overflow:hidden}
-.notice.run .track{display:flex;width:max-content;animation:flow var(--t,20s) linear infinite}
+.notice.run .track{display:flex;width:max-content;animation:flow var(--t,20s) linear 2s infinite}
 .notice.run .say{flex:none;padding-right:32px;white-space:nowrap}
 .notice.run:hover .track{animation-play-state:paused}
 .notice:focus-visible{outline:3px solid #b4472f;outline-offset:3px;border-radius:8px}
@@ -191,7 +190,7 @@ if (location.hostname === 'mochineplanb.github.io') {
 <section>
 <div class="in">
 <h2>모찌네 육아템</h2>
-<button type="button" class="notice"><b>수수료 받는 링크</b><span class="flow"><span class="track">
+<button type="button" class="notice"><span class="flow"><span class="track">
 <span class="say">이 페이지의 제품 링크는 쿠팡파트너스 활동의 일환으로, 구매 시 일정액의 수수료를 제공받습니다.</span>
 </span></span></button>
 
