@@ -119,7 +119,8 @@ if (items.some(naver)) {
 }
 await mkdir('_site', { recursive: true });
 await writeFile('_site/index.html', html);
-await cp('birth-calculator', '_site/birth-calculator', { recursive: true });
+// 미니 앱 페이지들. 새 페이지를 만들면 폴더 이름을 여기에 추가해요
+for (const dir of ['birth-calculator', 'celebration-box']) await cp(dir, `_site/${dir}`, { recursive: true });
 
 // 링크가 바뀌었거나 30일이 지났을 때만 저장해요. (60일 동안 저장이 없으면 GitHub 가 자동 실행을 꺼요)
 const changed = JSON.stringify(links) !== JSON.stringify(old.links);
