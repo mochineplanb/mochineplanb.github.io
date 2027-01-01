@@ -154,8 +154,8 @@ if (location.hostname === 'mochineplanb.github.io') {
 <script>
 /* ===== 금액표: 제도가 바뀌면 여기만 고치세요. 단위는 천 원 (1000 = 100만 원) ===== */
 const DATA={
-  asOf:'2026년 12월 24일',
-  version:'2026.12.24 ver.1',              // 오른쪽 위 표시. 내용을 바꿀 때 날짜와 번호를 함께 올리세요
+  asOf:'2027년 1월 1일',
+  version:'2027.01.01 ver.2',              // 오른쪽 위 표시. 내용을 바꿀 때 날짜와 번호를 함께 올리세요
   lawPassed:false,                         // 아동수당법 개정안이 본회의를 통과하면 true
   first:[2000,3000,3000],                  // 첫만남이용권: 첫째, 둘째, 셋째 이상
   parent:[1000,500],                       // 부모급여: 0~11개월, 12~23개월
@@ -169,8 +169,10 @@ const DATA={
 };
 const SRC=[
  ['2027년 새 제도','정책브리핑, 2026.12.4','https://www.korea.kr/news/policyNewsView.do?newsId=148977274'],
- ['법 개정 진행 상황','베이비뉴스, 2026.12.24','https://www.ibabynews.com/news/articleView.html?idxno=158884'],
- ['1~6월생 정산 예시','한겨레, 2026.12.3','https://supple.kr/news/cmx773i7yymksqv7ijzulb8ck'],
+ ['법 개정 진행 상황','베이비뉴스, 2027.1.1','https://www.ibabynews.com/news/articleView.html?idxno=159345'],
+ ['2027년 보육료 6% 인상','베이비뉴스','https://www.ibabynews.com/news/articleView.html?idxno=158553'],
+ ['완주군 우대지역 선정','쿠키뉴스, 2026.12.23','https://www.kukinews.com/article/view/kuk202612230109'],
+ ['1~6월생 정산 예시','한겨레 (서플 게재), 2026.12.3','https://supple.kr/news/cmx773i7yymksqv7ijzulb8ck'],
  ['부모급여','정책브리핑','https://www.korea.kr/multi/visualNewsView.do?newsId=148957936'],
  ['가정양육수당','찾기쉬운 생활법령정보','https://www.easylaw.go.kr/CSA/template/hwp/csm/2604/3-1-1-5/parsed/content.view.html'],
  ['아동수당','정책브리핑','https://www.korea.kr/multi/visualNewsView.do?newsId=148963446'],
@@ -198,7 +200,7 @@ function calc({y,m,o,r,dc}){
     if(kind==='old'||(kind==='half'&&k<n)){
       if(!k){add('첫만남이용권',DATA.first[o],'voucher','한 번만 받아요');got+=DATA.first[o]}
       const p=day?DATA.parentDaycare[a]:DATA.parent[a];
-      if(p){add(day?'부모급여 차액':'부모급여',p,'cash',day?'보육료를 뺀 금액, 다음 달 20일':'매월 25일');got+=p}
+      if(p){add(day?'부모급여 차액':'부모급여',p,'cash',day?'보육료를 뺀 금액, 다음 달 20일. 2026년 기준이라 2027년에는 줄 수 있어요':'매월 25일');got+=p}
       add('아동수당',allow,'cash','매월 25일');
     }else{
       if(kind==='new'&&k<12&&k%3===0)add('아이맞이지원금',DATA.welcome[o]/4,'cash',`4번 중 ${k/3+1}번째`);
@@ -215,7 +217,7 @@ function calc({y,m,o,r,dc}){
   // 아직 모르는 것: tbd = 금액에 넣지 않은 것, how = 받는 방법이나 시기만 모르는 것
   const how=[];
   if(kind!=='old'){
-    tbd.push(`<b>우대지역이 어디인지:</b> 우리 동네가 되면 두 돌까지 ${won(DATA.extraWelcome+DATA.extraBasic*24)}을 더 받아요`);
+    tbd.push(`<b>우대지역이 어디인지:</b> 우리 동네가 되면 두 돌까지 ${won(DATA.extraWelcome+DATA.extraBasic*24)}을 더 받아요. 전체 명단은 아직 없고, 완주군은 선정됐다고 발표했어요`);
     if(kind==='half'){
       const h=dc===null?n:Math.min(n,dc);
       if(h)tbd.push(`<b>6월까지의 가정보육 추가금:</b> 나중에 주는지 몰라요. 최대 ${won(DATA.home*h)}이에요`);
@@ -255,7 +257,7 @@ function draw(){
   const parts=[['현금',R.sum.cash],['첫만남이용권 바우처',R.sum.voucher],['지역사랑상품권 등',R.sum.local],['현금인지 상품권인지 미정',R.sum.unknown]].filter(p=>p[1]);
   $('sum').innerHTML=`<h2>두 돌까지 받는 돈</h2><p>${head}</p><p class="big">${won(T)}</p>
    <ul class="keys">${parts.map(p=>`<li><span>${p[0]}</span><b>${won(p[1])}</b></li>`).join('')}</ul>`;
-  $('split').innerHTML=(R.tbd.length?`<div class="note"><strong>아직 정해지지 않았거나 확인되지 않은 것</strong>${DATA.lawPassed?'':'<p>법이 아직 국회를 통과하지 않아서 2027년 새 제도는 모두 예정이에요.</p>'}
+  $('split').innerHTML=(R.tbd.length?`<div class="note"><strong>아직 정해지지 않았거나 확인되지 않은 것</strong>${DATA.lawPassed?'':'<p>법이 해를 넘겨 아직 국회 본회의에 남아 있어서 2027년 새 제도는 모두 예정이에요. 이번 국회 회기는 1월 8일까지예요.</p>'}
     <p class="sub">금액에 넣지 않은 것</p><ul>${R.tbd.map(t=>`<li>${t}</li>`).join('')}</ul><p class="sub">받는 방법이나 시기를 모르는 것</p><ul>${R.how.map(t=>`<li>${t}</li>`).join('')}</ul></div>`:'');
   const U=[];
   if(has('voucher'))U.push(['v','첫만남이용권',won(R.sum.voucher),'국민행복카드에 포인트로 들어와요. 평소 카드처럼 결제하면 돼요.',[
@@ -271,6 +273,7 @@ function draw(){
   if(has('care'))U.push(['c','어린이집 보육료','합계에서 제외','내 통장에 들어오지 않고 어린이집 비용으로만 쓰여요.',[
     ['쓰는 방법','보육료를 신청하고 국민행복카드로 어린이집에서 결제해요'],
     ['주의','어린이집에 가기 전에 주민센터나 복지로에서 보육료로 바꿔 신청하세요'],
+    ...(R.months.some(x=>x.it.some(i=>i.name==='부모급여 차액'))?[['부모급여 차액',`월 ${won(DATA.parentDaycare[0])}은 2026년 기준이에요. 보육료가 6% 올라서 2027년에는 줄 수 있어요`]]:[]),
     ...(R.kind==='old'?[]:[['아직 미정','2027년 7월 이후의 보육료 지원 방식']])]]);
   $('uses').innerHTML=`<h2>현금이 아닌 돈, 이렇게 써요</h2>`+U.map(u=>`<section class="use" id="use-${u[0]}" tabindex="-1"><h3>${u[1]}</h3><p><span class="tag">현금 아님</span> ${u[2]}</p><p>${u[3]}</p><dl>${u[4].map(x=>`<dt>${x[0]}</dt><dd>${x[1]}</dd>`).join('')}</dl></section>`).join('')
    +(S.r>1&&R.kind!=='new'?'<p class="small">인구감소지역은 아동수당을 지역사랑상품권으로 주는 곳이 있어요. 이때는 월 1만 원을 더 받아요. 여기서는 현금으로 계산했어요.</p>':'');
